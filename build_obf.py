@@ -19,18 +19,18 @@ SRC = ROOT / "files" / "YoruX_unobfuscated.lua"
 OUT = ROOT / "files" / "YoruX_fixed.lua"
 MIRROR = ROOT / "YoruX.lua"
 CHUNK = 400
-CHUNK_NAME = "notan1HUB"
+CHUNK_PREFIX = "c"
 
 SHOW_ERR_BODY = r'''local function _yxShowErr(msg)
     msg = tostring(msg)
-    %(PCALL)s(function() %(WARN)s("Yoru X: " .. msg) end)
+    %(PCALL)s(function() %(WARN)s("loader: " .. msg) end)
     %(PCALL)s(function()
         local pl = game:GetService("Players").LocalPlayer
         local pg = pl and pl:WaitForChild("PlayerGui", 10)
         if not pg then return end
-        for _, g in ipairs(pg:GetChildren()) do if g.Name == "YoruX_LoadError" then g:Destroy() end end
+        for _, g in ipairs(pg:GetChildren()) do if g.Name == "UiErr" then g:Destroy() end end
         local g = Instance.new("ScreenGui")
-        g.Name = "YoruX_LoadError"
+        g.Name = "UiErr"
         g.ResetOnSpawn = false
         g.IgnoreGuiInset = true
         g.DisplayOrder = 2147483647
@@ -54,7 +54,7 @@ SHOW_ERR_BODY = r'''local function _yxShowErr(msg)
         t.TextXAlignment = Enum.TextXAlignment.Left
         t.TextYAlignment = Enum.TextYAlignment.Top
         t.TextColor3 = Color3.fromRGB(255, 120, 120)
-        t.Text = "Yoru X error:\n" .. msg
+        t.Text = "script error:\n" .. msg
         t.Parent = f
     end)
 end'''
@@ -81,6 +81,7 @@ def code_list(s):
 
 def build(src_bytes):
     rng = random.SystemRandom()
+    chunk_name = CHUNK_PREFIX + "".join(rng.choice(string.ascii_lowercase + string.digits) for _ in range(10))
     k1 = rng.randrange(1, MOD)
     k2 = rng.randrange(1, MOD)
     seed = rng.randrange(1, MOD)
@@ -122,7 +123,7 @@ def build(src_bytes):
     L.append(f'if okW and type(litW) == "function" then {WARN} = litW end')
     L.append("local okP, litP = pcall(function() return pcall end)")
     L.append(f'local {PCALL} = (okP and type(litP) == "function" and litP) or _yxP({D}({code_list("pcall")}))')
-    L.append(f'if not {LOAD} or not {PCALL} then {WARN}({D}({code_list("Yoru X: loader error")})) return end')
+    L.append(f'if not {LOAD} or not {PCALL} then {WARN}({D}({code_list("script loader error")})) return end')
     L.append(SHOW_ERR_BODY % {"PCALL": PCALL, "WARN": WARN})
     L.append(f"local {ALNUM} = {{{', '.join(str(c) for c in ALPHA)}}}")
     L.append(f"local {MAP} = {{}}")
@@ -164,7 +165,7 @@ def build(src_bytes):
     L.append("end")
     L.append(f'if {CHK} ~= {chk} then _yxShowErr("data error") return end')
     L.append(f"local {TEXT} = table.concat({OUT})")
-    L.append(f"local {FN}, {ERR} = {LOAD}({TEXT}, {D}({code_list(CHUNK_NAME)}))")
+    L.append(f"local {FN}, {ERR} = {LOAD}({TEXT}, {D}({code_list(chunk_name)}))")
     L.append(f'if not {FN} then _yxShowErr("load error: " .. tostring({ERR})) return end')
     L.append(f"local {OK}, {RUNERR} = {PCALL}({FN})")
     L.append(f'if not {OK} then _yxShowErr("run error: " .. tostring({RUNERR})) end')
